@@ -260,10 +260,46 @@
 }
 
 .category-pill.active {
-    background: #111827;
+    background: var(--primary, #056f36);
     color: #ffffff;
-    border-color: #111827;
-    box-shadow: 0 4px 12px rgba(17, 24, 39, 0.2);
+    border-color: var(--primary, #056f36);
+    box-shadow: 0 4px 12px rgba(5, 111, 54, 0.25);
+}
+
+.category-pill.veg-toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-color: #16a34a;
+    color: #16a34a;
+}
+
+.category-pill.veg-toggle-pill .veg-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16a34a;
+    display: inline-block;
+}
+
+.category-pill.veg-toggle-pill.active {
+    background: #16a34a;
+    color: #ffffff;
+    border-color: #16a34a;
+    box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+}
+
+.category-pill.veg-toggle-pill.active .veg-dot {
+    background: #ffffff;
+}
+
+.search-status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 10px 0 16px;
+    font-size: 13px;
+    color: var(--gray);
 }
 
 /* ── Menu List & Categories ──────────────────────────── */

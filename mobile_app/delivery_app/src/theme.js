@@ -13,17 +13,22 @@ export const LIGHT_COLORS = {
 };
 
 export const DARK_COLORS = {
-    primary: '#db2777',
+    primary: '#f472b6',   // Bright Pink Accent for dark background contrast
     secondary: '#f8fafc',
-    accent: '#f472b6',
-    background: '#0f172a',
-    white: '#1e293b',
-    black: '#f8fafc',
-    gray: '#94a3b8',
-    lightGray: '#334155',
-    success: '#10b981',
-    warning: '#f59e0b',
-    danger: '#ef4444',
+    accent: '#fb7185',
+    background: '#0b1120', // Midnight / OLED Dark Slate
+    white: '#1e293b',     // Card Surface
+    black: '#f8fafc',     // Text Primary
+    gray: '#94a3b8',      // Text Secondary
+    lightGray: '#1e293b',
+    border: '#334155',
+    card: '#1e293b',
+    surface: '#0f172a',
+    text: '#f8fafc',
+    textSecondary: '#94a3b8',
+    success: '#34d399',
+    warning: '#fbbf24',
+    danger: '#f87171',
 };
 
 export const COLORS = LIGHT_COLORS;

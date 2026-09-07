@@ -176,6 +176,7 @@ export default function ShopDetail() {
     const [landscape, setLandscape] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('All');
+    const [isVegOnly, setIsVegOnly] = useState(false);
     const { cart, addToCart, removeFromCart, getSubtotal, xeroxFile, setXeroxFile } = useCart();
 
     const XEROX_CATEGORIES = ['xerox', 'printing', 'stationery', 'books', 'stationary'];
@@ -287,11 +288,19 @@ export default function ShopDetail() {
         try {
             setLoading(true);
             const universityId = localStorage.getItem('selectedUniversityId');
-            const res = await shopAPI.getShopDetails(id, universityId);
-            console.log('[DEBUG] Fetched shop details:', res.data);
+            let res = await shopAPI.getShopDetails(id, universityId);
+            if (!res.data && universityId) {
+                res = await shopAPI.getShopDetails(id, null);
+            }
             setShop(res.data);
         } catch (err) {
             console.error('Failed to fetch shop details:', err);
+            try {
+                const fallbackRes = await shopAPI.getShopDetails(id, null);
+                setShop(fallbackRes.data);
+            } catch (fallbackErr) {
+                console.error('Fallback failed:', fallbackErr);
+            }
         } finally {
             setLoading(false);
         }
@@ -374,12 +383,12 @@ export default function ShopDetail() {
                 <div className="menu-container">
                     {!isXeroxShop && (
                         <div className="menu-header-row">
-                            <h2 className="section-title">Menu</h2>
+                            <h2 className="section-title">{shop.shopType === 'RESTAURANT' ? 'Restaurant Menu' : 'Menu'}</h2>
                             <div className="menu-search-wrapper">
                                 <Search size={18} className="search-icon" />
                                 <input
                                     type="text"
-                                    placeholder="Search products..."
+                                    placeholder={shop.shopType === 'RESTAURANT' ? `Search dishes in ${shop.name}...` : `Search products in ${shop.name}...`}
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                     className="menu-search-input"
@@ -393,12 +402,19 @@ export default function ShopDetail() {
                         </div>
                     )}
 
-                    {/* Category Filter Pills */}
+                    {/* Category Filter Pills & Veg Only Toggle */}
                     {!isXeroxShop && shop.products && (() => {
                         const uniqueCats = Array.from(new Set(shop.products.map(p => p.category || 'General').filter(Boolean)));
-                        if (uniqueCats.length <= 1) return null;
                         return (
                             <div className="shop-category-pills">
+                                {/* Veg Only Toggle */}
+                                <button
+                                    className={`category-pill veg-toggle-pill ${isVegOnly ? 'active' : ''}`}
+                                    onClick={() => setIsVegOnly(!isVegOnly)}
+                                >
+                                    <span className="veg-dot" /> Veg Only
+                                </button>
+
                                 <button
                                     className={`category-pill ${selectedCategory === 'All' ? 'active' : ''}`}
                                     onClick={() => setSelectedCategory('All')}
@@ -426,6 +442,21 @@ export default function ShopDetail() {
                         );
                     })()}
 
+                    {/* Filter result status indicator */}
+                    {!isXeroxShop && (searchTerm.trim() || isVegOnly || selectedCategory !== 'All') && (
+                        <div className="search-status-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '10px 0 16px', fontSize: '13px', color: 'var(--gray)' }}>
+                            <span>
+                                {searchTerm ? `Dishes matching "${searchTerm}"` : 'Filtered dishes'}
+                            </span>
+                            <button
+                                onClick={() => { setSearchTerm(''); setIsVegOnly(false); setSelectedCategory('All'); }}
+                                style={{ color: 'var(--primary)', fontWeight: '700', cursor: 'pointer', background: 'none', border: 'none' }}
+                            >
+                                Reset Filters
+                            </button>
+                        </div>
+                    )}
+
                     <div className="menu-list">
                         {!isXeroxShop && (
                             (() => {
@@ -433,19 +464,20 @@ export default function ShopDetail() {
                                     const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                                         (item.description && item.description.toLowerCase().includes(searchTerm.toLowerCase()));
                                     const matchesCat = selectedCategory === 'All' || (item.category || 'General') === selectedCategory;
-                                    return matchesSearch && matchesCat;
+                                    const matchesVeg = !isVegOnly || item.isVeg !== false;
+                                    return matchesSearch && matchesCat && matchesVeg;
                                 });
 
                                 if (!shop.products || shop.products.length === 0) {
                                     return <p className="empty-menu-text">No menu items found for this shop.</p>;
                                 }
 
-                                if (filtered.length === 0 && searchTerm) {
+                                if (filtered.length === 0) {
                                     return (
                                         <div className="no-results-state">
                                             <Search size={40} className="empty-icon" />
-                                            <p>No products match "{searchTerm}"</p>
-                                            <button className="btn-secondary-sm" onClick={() => setSearchTerm('')}>Clear Search</button>
+                                            <p>{searchTerm ? `No dishes match "${searchTerm}"` : 'No dishes match your selected filters'}</p>
+                                            <button className="btn-secondary-sm" onClick={() => { setSearchTerm(''); setIsVegOnly(false); setSelectedCategory('All'); }}>Clear Filters</button>
                                         </div>
                                     );
                                 }

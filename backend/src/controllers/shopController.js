@@ -22,14 +22,32 @@ const getDistance = (lat1, lon1, lat2, lon2) => {
 // @access  Public
 const getShops = async (req, res) => {
     try {
-        const { lat, lng, universityId, all, shopType, type } = req.query;
+        const { lat, lng, universityId, all, shopType, type, excludeType } = req.query;
 
         // If 'all=true' is passed, we might be in admin mode
         let whereClause = {};
 
         const filterType = shopType || type;
         if (filterType) {
-            whereClause.shopType = filterType.toUpperCase();
+            if (filterType.includes(',')) {
+                whereClause.shopType = {
+                    [Op.in]: filterType.split(',').map(t => t.trim().toUpperCase())
+                };
+            } else {
+                whereClause.shopType = filterType.toUpperCase();
+            }
+        }
+
+        if (excludeType) {
+            if (excludeType.includes(',')) {
+                whereClause.shopType = {
+                    [Op.notIn]: excludeType.split(',').map(t => t.trim().toUpperCase())
+                };
+            } else {
+                whereClause.shopType = {
+                    [Op.ne]: excludeType.toUpperCase()
+                };
+            }
         }
 
         // Non-admin callers only see active shops by default

@@ -42,36 +42,22 @@ export default function FoodDelivery() {
     const [coords, setCoords] = useState({ lat: null, lng: null });
 
     useEffect(() => {
-        let isFetched = false;
+        // 1. Fetch immediately on mount
+        fetchShops(coords.lat, coords.lng, selectedUniversity?.id);
 
-        const executeFetch = (lat, lng) => {
-            if (isFetched) return;
-            isFetched = true;
-            fetchShops(lat, lng, selectedUniversity?.id);
-        };
-
+        // 2. Request geolocation in background
         if ("geolocation" in navigator) {
             navigator.geolocation.getCurrentPosition(
                 (position) => {
                     const lat = position.coords.latitude;
                     const lng = position.coords.longitude;
                     setCoords({ lat, lng });
-                    executeFetch(lat, lng);
                 },
                 (error) => {
                     console.warn("[FoodDelivery] Geolocation fallback:", error.message);
-                    executeFetch(null, null);
                 },
-                { timeout: 3500, enableHighAccuracy: false }
+                { timeout: 5000, enableHighAccuracy: false }
             );
-
-            const fallbackTimer = setTimeout(() => {
-                executeFetch(null, null);
-            }, 4000);
-
-            return () => clearTimeout(fallbackTimer);
-        } else {
-            executeFetch(null, null);
         }
         
         fetchActiveOrders();
@@ -84,18 +70,25 @@ export default function FoodDelivery() {
     const fetchShops = async (lat, lng, universityId) => {
         try {
             setLoading(true);
-            const res = await shopAPI.getShops(lat || coords.lat, lng || coords.lng, universityId);
-            const rawShops = res.data || [];
+            let res = await shopAPI.getShops(lat || coords.lat, lng || coords.lng, universityId, { shopType: 'RESTAURANT' });
+            let rawShops = res.data || [];
+
+            // If universityId filter returned empty list, fallback to all active shops
+            if (rawShops.length === 0 && universityId) {
+                const fallbackRes = await shopAPI.getShops(lat || coords.lat, lng || coords.lng, null, { shopType: 'RESTAURANT' });
+                rawShops = fallbackRes.data || [];
+            }
 
             // Filter exclusively for Restaurants & Dining spots (exclude warehouses, grocery & stationery)
             const restaurantShops = rawShops.filter(s => {
                 if (s.isWarehouse) return false;
-                if (s.shopType === 'RESTAURANT') return true;
+                const sType = (s.shopType || '').toUpperCase().trim();
+                if (sType === 'RESTAURANT') return true;
                 
                 const cat = (s.category || '').toLowerCase();
                 const isStationery = STATIONERY_KEYWORDS.some(k => cat.includes(k));
                 if (isStationery) return false;
-                if (s.shopType === 'GROCERY' || s.shopType === 'STATIONERY') return false;
+                if (sType === 'GROCERY' || sType === 'STATIONERY') return false;
                 
                 return true;
             });

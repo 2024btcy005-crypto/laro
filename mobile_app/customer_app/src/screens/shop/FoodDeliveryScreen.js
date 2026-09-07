@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
     View, Text, StyleSheet, FlatList, TouchableOpacity,
     Image, TextInput, ActivityIndicator, StatusBar, Dimensions, Animated, Platform, Modal, ScrollView, Keyboard, Easing
@@ -71,9 +72,11 @@ export default function FoodDeliveryScreen({ navigation }) {
         return () => clearInterval(interval);
     }, []);
 
-    useEffect(() => {
-        fetchFoodShops();
-    }, [selectedUniversity]);
+    useFocusEffect(
+        useCallback(() => {
+            fetchFoodShops();
+        }, [selectedUniversity])
+    );
 
     const fetchFoodShops = async () => {
         try {
@@ -86,7 +89,14 @@ export default function FoodDeliveryScreen({ navigation }) {
                 }
             });
 
-            const data = Array.isArray(res.data) ? res.data : (res.data?.shops || []);
+            let data = Array.isArray(res.data) ? res.data : (res.data?.shops || []);
+            // Fallback: If universityId filter returned 0 restaurants, fetch all available active restaurants
+            if (data.length === 0 && univId) {
+                const fallbackRes = await api.get('/shops', {
+                    params: { shopType: 'RESTAURANT' }
+                });
+                data = Array.isArray(fallbackRes.data) ? fallbackRes.data : (fallbackRes.data?.shops || []);
+            }
             setShops(data);
         } catch (error) {
             console.error('[FOOD SHOPS FETCH ERROR]', error.response?.data || error.message);
@@ -177,7 +187,10 @@ export default function FoodDeliveryScreen({ navigation }) {
             result = result.filter(shop => 
                 shop.name?.toLowerCase().includes(query) ||
                 shop.category?.toLowerCase().includes(query) ||
-                shop.description?.toLowerCase().includes(query)
+                shop.description?.toLowerCase().includes(query) ||
+                (shop.products && Array.isArray(shop.products) && shop.products.some(p =>
+                    p.name?.toLowerCase().includes(query) || (p.category || '').toLowerCase().includes(query)
+                ))
             );
         }
 
@@ -186,7 +199,10 @@ export default function FoodDeliveryScreen({ navigation }) {
             result = result.filter(shop => 
                 shop.category?.toLowerCase().includes(cuisineLower) ||
                 shop.name?.toLowerCase().includes(cuisineLower) ||
-                shop.description?.toLowerCase().includes(cuisineLower)
+                shop.description?.toLowerCase().includes(cuisineLower) ||
+                (shop.products && Array.isArray(shop.products) && shop.products.some(p =>
+                    p.name?.toLowerCase().includes(cuisineLower) || (p.category || '').toLowerCase().includes(cuisineLower)
+                ))
             );
         }
 

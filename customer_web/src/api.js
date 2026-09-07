@@ -34,7 +34,7 @@ export const resolveImageUrl = (url) => {
 
 const api = axios.create({
     baseURL: API_BASE_URL,
-    timeout: 15000,
+    timeout: 60000,
 });
 
 // Request interceptor for API calls
@@ -76,7 +76,7 @@ export const authAPI = {
 };
 
 export const shopAPI = {
-    getShops: (lat, lng, universityId) => {
+    getShops: (lat, lng, universityId, options = {}) => {
         let url = '/shops';
         const params = [];
         if (lat && lng) {
@@ -85,6 +85,12 @@ export const shopAPI = {
         }
         if (universityId && universityId !== 'null' && universityId !== 'undefined' && universityId !== '') {
             params.push(`universityId=${encodeURIComponent(universityId)}`);
+        }
+        if (options.excludeType) {
+            params.push(`excludeType=${encodeURIComponent(options.excludeType)}`);
+        }
+        if (options.shopType) {
+            params.push(`shopType=${encodeURIComponent(options.shopType)}`);
         }
         if (params.length > 0) {
             url += '?' + params.join('&');

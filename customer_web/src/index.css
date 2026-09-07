@@ -1,6 +1,7 @@
 :root {
   --primary: #056F36;
   --primary-hover: #035227;
+  --primary-foreground: #FFFFFF;
   --secondary: #10B981;
   --accent: #22C55E;
   --background: #F4FBF7;
@@ -12,13 +13,13 @@
   --gray: #64748B;
   --light-gray: #F8FAFC;
   --border: #E2E8F0;
+  --card-bg: #FFFFFF;
+  --input-bg: #FFFFFF;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.05);
   --shadow-premium: 0 20px 25px -5px rgb(5 111 54 / 0.12), 0 8px 10px -6px rgb(5 111 54 / 0.08);
-  --card-bg: var(--white);
-  --input-bg: var(--white);
 
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   line-height: 1.5;
@@ -36,16 +37,28 @@
 }
 
 .dark-theme {
-  --background: #0f172a;
-  --white: #1e293b;
-  --black: #f8fafc;
-  --gray: #94a3b8;
-  --light-gray: #334155;
+  color-scheme: dark;
+  --primary: #10B981;
+  --primary-hover: #34D399;
+  --primary-foreground: #0B1120;
+  --secondary: #34D399;
+  --accent: #4ADE80;
+  --background: #0B1120;
+  --laro-green: #10B981;
+  --laro-green-light: rgba(16, 185, 129, 0.12);
+  --laro-green-border: rgba(16, 185, 129, 0.28);
+  --white: #1E293B;
+  --black: #F8FAFC;
+  --gray: #94A3B8;
+  --light-gray: #1E293B;
   --border: #334155;
-  --card-bg: #1e293b;
-  --input-bg: #334155;
-  --shadow-premium: 0 20px 25px -5px rgb(0 0 0 / 0.3);
-  background-color: #0f172a;
+  --card-bg: #1E293B;
+  --input-bg: #0F172A;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.3);
+  --shadow-premium: 0 20px 25px -5px rgb(0 0 0 / 0.6), 0 8px 10px -6px rgb(16 185 129 / 0.15);
+  background-color: #0B1120;
   color: var(--black);
 }
 
@@ -63,6 +76,9 @@ img {
 body {
   min-height: 100vh;
   margin: 0;
+  background-color: var(--background);
+  color: var(--black);
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 a {
@@ -99,8 +115,20 @@ ul {
   background: #94a3b8;
 }
 
+.dark-theme ::-webkit-scrollbar-track {
+  background: #0B1120;
+}
+
+.dark-theme ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+.dark-theme ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
 .premium-card {
-  background: var(--white);
+  background: var(--card-bg);
   border-radius: 24px;
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
@@ -114,16 +142,30 @@ ul {
 
 .btn-primary {
   background: var(--primary);
-  color: var(--white);
+  color: #FFFFFF;
   padding: 12px 24px;
   border-radius: 12px;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(5, 111, 54, 0.25);
   transition: all 0.2s ease;
 }
 
 .btn-primary:hover {
   filter: brightness(1.1);
   transform: scale(1.02);
+}
+
+.dark-theme .btn-primary {
+  background: var(--primary);
+  color: #0B1120;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+}
+
+.dark-theme .btn-primary:hover {
+  background: var(--primary-hover);
 }
 
 .container {
@@ -143,6 +185,87 @@ ul {
   border-color: var(--border);
 }
 
-.dark-theme .btn-primary {
-  box-shadow: 0 10px 20px rgba(5, 111, 54, 0.3);
+/* Dark Mode Overrides for Home, Food and Store Cards */
+.dark-theme .mode-toggle-pill {
+  background: #1E293B;
+  border-color: #334155;
+}
+
+.dark-theme .mode-toggle-btn.active {
+  background: #10B981;
+  color: #0B1120;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.dark-theme .mode-toggle-btn:hover:not(.active) {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dark-theme .restaurant-delivery-banner {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 111, 54, 0.15) 100%);
+  border-color: rgba(16, 185, 129, 0.3);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.dark-theme .rdb-icon-wrap {
+  background: rgba(16, 185, 129, 0.2);
+}
+
+.dark-theme .rdb-title {
+  color: #34D399;
+}
+
+.dark-theme .rdb-sub {
+  color: #94A3B8;
+}
+
+.dark-theme .rdb-action-btn {
+  background: #10B981;
+  color: #0B1120;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.dark-theme .category-chip {
+  background: #1E293B;
+  border-color: #334155;
+  color: #F8FAFC;
+}
+
+.dark-theme .category-chip:hover {
+  background: #334155;
+  border-color: #10B981;
+}
+
+.dark-theme .category-chip.active {
+  background: #10B981;
+  color: #0B1120;
+  border-color: #10B981;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+}
+
+.dark-theme .filter-btn {
+  background: #1E293B;
+  border-color: #334155;
+  color: #94A3B8;
+}
+
+.dark-theme .filter-btn:hover {
+  background: #334155;
+  color: #F8FAFC;
+}
+
+.dark-theme .product-card {
+  background: #1E293B;
+  border-color: #334155;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.dark-theme .product-card:hover {
+  border-color: #10B981;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+.dark-theme .product-image-container {
+  background: rgba(255, 255, 255, 0.03);
 }

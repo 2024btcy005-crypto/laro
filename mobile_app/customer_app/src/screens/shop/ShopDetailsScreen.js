@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
     View, Text, StyleSheet, FlatList, TouchableOpacity,
     Image, ActivityIndicator, StatusBar, ScrollView, Alert, Dimensions, Modal,
-    Animated, PanResponder, Platform
+    Animated, PanResponder, Platform, TextInput
 } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -251,6 +251,9 @@ export default function ShopDetailsScreen({ route, navigation }) {
     const { user, selectedUniversity } = useSelector(state => state.auth);
     const [selectedParent, setSelectedParent] = useState(null);
     const [variantModalVisible, setVariantModalVisible] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [isVegOnly, setIsVegOnly] = useState(false);
+    const [selectedCategory, setSelectedCategory] = useState('All');
 
     const cartItemCount = cart.items.reduce((total, item) => total + (item.quantity || 0), 0);
     const cartTotal = cart.items.reduce((total, item) => total + ((parseFloat(item.price) || 0) * (item.quantity || 0)), 0);
@@ -435,8 +438,32 @@ export default function ShopDetailsScreen({ route, navigation }) {
         SoundService.playPop();
     };
 
-    // Group products by category
-    const groupedProducts = products.reduce((acc, product) => {
+    // Filter products based on search query, veg-only toggle, and category chip
+    const filteredProducts = products.filter(product => {
+        // Search text matching
+        if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase().trim();
+            const nameMatch = (product.name || '').toLowerCase().includes(q);
+            const descMatch = (product.description || '').toLowerCase().includes(q);
+            const catMatch = (product.category || '').toLowerCase().includes(q);
+            if (!nameMatch && !descMatch && !catMatch) return false;
+        }
+
+        // Veg Only filter
+        if (isVegOnly) {
+            if (product.isVeg === false) return false;
+        }
+
+        // Category filter
+        if (selectedCategory !== 'All') {
+            if ((product.category || 'Others') !== selectedCategory) return false;
+        }
+
+        return true;
+    });
+
+    // Group filtered products by category
+    const groupedProducts = filteredProducts.reduce((acc, product) => {
         const category = product.category || 'Others';
         if (!acc[category]) acc[category] = [];
         acc[category].push(product);
@@ -444,6 +471,7 @@ export default function ShopDetailsScreen({ route, navigation }) {
     }, {});
 
     const categories = Object.keys(groupedProducts);
+    const uniqueCategoryList = ['All', ...Array.from(new Set(products.map(p => p.category || 'Others').filter(Boolean)))];
 
     const isRestaurant = shop?.shopType === 'RESTAURANT';
 
@@ -761,13 +789,128 @@ export default function ShopDetailsScreen({ route, navigation }) {
                         </View>
                     )}
 
-                    {/* Always show product categories below Xerox UI if applicable */}
-                    {categories.map((cat) => (
-                        <View key={cat} style={styles.sectionContainer}>
-                            <Text style={[styles.categoryHeading, { color: colors.black }]}>{cat}</Text>
-                            {groupedProducts[cat].map(product => renderProduct(product))}
+                    {/* Dish Search & Quick Filters Bar */}
+                    {!isXeroxShop && products.length > 0 && (
+                        <View style={styles.searchSectionWrapper}>
+                            {/* Search Input Bar */}
+                            <View style={[styles.searchBarContainer, { backgroundColor: isDarkMode ? '#1e293b' : '#f8fafc', borderColor: colors.border }]}>
+                                <Ionicons name="search" size={19} color={colors.gray} style={{ marginRight: 8 }} />
+                                <TextInput
+                                    style={[styles.searchInput, { color: colors.black }]}
+                                    placeholder={isRestaurant ? `Search dishes in ${shop.name || 'restaurant'}...` : "Search items in store..."}
+                                    placeholderTextColor={colors.gray}
+                                    value={searchQuery}
+                                    onChangeText={setSearchQuery}
+                                    autoCapitalize="none"
+                                    returnKeyType="search"
+                                />
+                                {searchQuery.length > 0 && (
+                                    <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                                        <Ionicons name="close-circle" size={18} color={colors.gray} />
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+
+                            {/* Quick Filters Row: Veg Only + Category Chips */}
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipsRow}>
+                                {/* Veg Only Toggle */}
+                                <TouchableOpacity
+                                    style={[
+                                        styles.vegToggleChip,
+                                        {
+                                            borderColor: isVegOnly ? '#16a34a' : colors.border,
+                                            backgroundColor: isVegOnly ? (isDarkMode ? '#064e3b' : '#dcfce7') : (isDarkMode ? '#1e293b' : '#fff')
+                                        }
+                                    ]}
+                                    onPress={() => {
+                                        Haptics.selectionAsync();
+                                        setIsVegOnly(!isVegOnly);
+                                    }}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={[styles.vegBadgeMini, { borderColor: '#16a34a' }]}>
+                                        <View style={[styles.vegDotMini, { backgroundColor: '#16a34a' }]} />
+                                    </View>
+                                    <Text style={[styles.filterChipText, { color: isVegOnly ? '#16a34a' : colors.black }]}>
+                                        Veg Only
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {/* Category Chips */}
+                                {uniqueCategoryList.map((cat) => {
+                                    const isActive = selectedCategory === cat;
+                                    const catCount = cat === 'All' ? products.length : products.filter(p => (p.category || 'Others') === cat).length;
+                                    return (
+                                        <TouchableOpacity
+                                            key={cat}
+                                            style={[
+                                                styles.categoryChip,
+                                                isActive && { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+                                                !isActive && { backgroundColor: isDarkMode ? '#1e293b' : '#fff', borderColor: colors.border }
+                                            ]}
+                                            onPress={() => {
+                                                Haptics.selectionAsync();
+                                                setSelectedCategory(cat);
+                                            }}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={[styles.filterChipText, { color: isActive ? '#fff' : colors.black }]}>
+                                                {cat} ({catCount})
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+
+                            {/* Active Filter Results Counter */}
+                            {(searchQuery.trim().length > 0 || isVegOnly || selectedCategory !== 'All') && (
+                                <View style={styles.resultsCounterRow}>
+                                    <Text style={[styles.resultsCounterText, { color: colors.gray }]}>
+                                        Found <Text style={{ fontWeight: '800', color: colors.black }}>{filteredProducts.length}</Text> {filteredProducts.length === 1 ? 'item' : 'items'}
+                                        {searchQuery.trim() ? ` for "${searchQuery}"` : ''}
+                                    </Text>
+                                    <TouchableOpacity
+                                        onPress={() => {
+                                            setSearchQuery('');
+                                            setIsVegOnly(false);
+                                            setSelectedCategory('All');
+                                        }}
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    >
+                                        <Text style={styles.resetFiltersLink}>Reset</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
                         </View>
-                    ))}
+                    )}
+
+                    {/* Always show product categories below Xerox UI if applicable */}
+                    {categories.length === 0 && !isXeroxShop && products.length > 0 ? (
+                        <View style={styles.noResultsContainer}>
+                            <Ionicons name="search-outline" size={48} color={colors.gray} style={{ opacity: 0.5, marginBottom: 12 }} />
+                            <Text style={[styles.noResultsTitle, { color: colors.black }]}>No dishes found</Text>
+                            <Text style={[styles.noResultsDesc, { color: colors.gray }]}>
+                                {searchQuery ? `We couldn't find any dishes matching "${searchQuery}".` : "Try turning off 'Veg Only' or select 'All' categories."}
+                            </Text>
+                            <TouchableOpacity
+                                style={styles.clearSearchButton}
+                                onPress={() => {
+                                    setSearchQuery('');
+                                    setIsVegOnly(false);
+                                    setSelectedCategory('All');
+                                }}
+                            >
+                                <Text style={styles.clearSearchButtonText}>Clear Filters</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : (
+                        categories.map((cat) => (
+                            <View key={cat} style={styles.sectionContainer}>
+                                <Text style={[styles.categoryHeading, { color: colors.black }]}>{cat}</Text>
+                                {groupedProducts[cat].map(product => renderProduct(product))}
+                            </View>
+                        ))
+                    )}
 
                     {/* Bottom Hygiene & Campus Quality Assurance Footer */}
                     <View style={[styles.bottomHygieneCard, { backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', borderColor: colors.border }]}>
@@ -1101,5 +1244,115 @@ centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
         fontSize: 12,
         fontWeight: '600',
         opacity: 0.9,
+    },
+
+    // In-Shop Search & Filter Chips Styles
+    searchSectionWrapper: {
+        marginBottom: 20,
+    },
+    searchBarContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1.5,
+        borderRadius: 16,
+        paddingHorizontal: 14,
+        height: 48,
+        marginBottom: 12,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.04,
+        shadowRadius: 6,
+        elevation: 2,
+    },
+    searchInput: {
+        flex: 1,
+        fontSize: 14,
+        fontWeight: '600',
+        paddingVertical: 8,
+    },
+    filterChipsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingBottom: 4,
+    },
+    vegToggleChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 50,
+        borderWidth: 1.2,
+        gap: 6,
+    },
+    vegBadgeMini: {
+        width: 13,
+        height: 13,
+        borderWidth: 1.5,
+        borderRadius: 3,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    vegDotMini: {
+        width: 5,
+        height: 5,
+        borderRadius: 2.5,
+    },
+    categoryChip: {
+        paddingHorizontal: 14,
+        paddingVertical: 7,
+        borderRadius: 50,
+        borderWidth: 1.2,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    filterChipText: {
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    resultsCounterRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 10,
+        paddingHorizontal: 4,
+    },
+    resultsCounterText: {
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    resetFiltersLink: {
+        fontSize: 12,
+        fontWeight: '800',
+        color: '#056f36',
+    },
+    noResultsContainer: {
+        paddingVertical: 40,
+        paddingHorizontal: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    noResultsTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        marginBottom: 6,
+    },
+    noResultsDesc: {
+        fontSize: 13,
+        textAlign: 'center',
+        lineHeight: 18,
+        maxWidth: 260,
+        marginBottom: 16,
+    },
+    clearSearchButton: {
+        backgroundColor: '#056f36',
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+        borderRadius: 50,
+    },
+    clearSearchButtonText: {
+        color: '#ffffff',
+        fontSize: 13,
+        fontWeight: '700',
     }
 });

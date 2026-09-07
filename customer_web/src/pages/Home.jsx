@@ -29,7 +29,14 @@ const STATIONERY_CATEGORIES = [
 ];
 
 const STATIONERY_KEYWORDS = ['stationery', 'stationary', 'xerox', 'printing', 'print', 'book', 'paper', 'a4', 'sheet', 'pen', 'pencil', 'notebook', 'file', 'binding'];
-const RESTAURANT_CATEGORIES = ['restaurant', 'food & canteen', 'cafe', 'pizzeria', 'fast food', 'dining', 'canteen', 'biryani', 'burger', 'pizza'];
+const RESTAURANT_CATEGORIES = ['restaurant', 'food & canteen', 'food', 'cafe', 'pizzeria', 'fast food', 'dining', 'canteen', 'biryani', 'burger', 'pizza', 'bakery & cafe', 'deli', 'meals'];
+const RESTAURANT_NAME_KEYWORDS = ['restaurant', 'canteen', 'cafe', 'dhaba', 'kitchen', 'pizzeria', 'eatery', 'friends'];
+const RESTAURANT_ITEM_CATEGORIES = [
+    'veg rice items', 'non-veg rice items', 'biryani', 'curry', 'curries',
+    'non-veg curries', 'veg curries', 'starters', 'non-veg starters', 'veg starters',
+    'rottis', 'thali', 'thalis', 'fried rice', 'noodles', 'chapathi', 'phulka', 'pulka',
+    'tikka', 'paneer tikka', 'kebab', 'kabab', 'masala', 'gravy'
+];
 
 export default function Home() {
     const location = useLocation();
@@ -56,68 +63,70 @@ export default function Home() {
     const CATEGORIES = mode === 'grocery' ? ESSENTIALS_CATEGORIES : STATIONERY_CATEGORIES;
 
     useEffect(() => {
-        let isFetched = false;
+        // 1. Fetch immediately on mount so items appear without delay
+        fetchData(coords.lat, coords.lng, selectedUniversity?.id);
 
-        const executeFetch = (lat, lng) => {
-            if (isFetched) return;
-            isFetched = true;
-            fetchData(lat, lng, selectedUniversity?.id);
-        };
-
+        // 2. Request geolocation in background without blocking UI
         if ("geolocation" in navigator) {
             navigator.geolocation.getCurrentPosition(
                 (position) => {
                     const lat = position.coords.latitude;
                     const lng = position.coords.longitude;
                     setCoords({ lat, lng });
-                    executeFetch(lat, lng);
                 },
                 (error) => {
-                    console.warn("[Home] Geolocation error or fallback:", error.message);
-                    executeFetch(null, null);
+                    console.warn("[Home] Geolocation info:", error.message);
                 },
-                { timeout: 3500, enableHighAccuracy: false }
+                { timeout: 5000, enableHighAccuracy: false }
             );
-
-            const fallbackTimer = setTimeout(() => {
-                executeFetch(null, null);
-            }, 4000);
-
-            return () => clearTimeout(fallbackTimer);
-        } else {
-            executeFetch(null, null);
         }
     }, [selectedUniversity?.id]);
 
     const fetchData = async (lat, lng, universityId) => {
         try {
             setLoading(true);
-            const res = await shopAPI.getShops(lat || coords.lat, lng || coords.lng, universityId);
-            const rawShops = res.data || [];
+            let res = await shopAPI.getShops(lat || coords.lat, lng || coords.lng, universityId, { excludeType: 'RESTAURANT' });
+            let rawShops = res.data || [];
+
+            // If universityId filter returned empty list, fallback to all active shops
+            if (rawShops.length === 0 && universityId) {
+                const fallbackRes = await shopAPI.getShops(lat || coords.lat, lng || coords.lng, null, { excludeType: 'RESTAURANT' });
+                rawShops = fallbackRes.data || [];
+            }
 
             // FILTER OUT RESTAURANT SHOPS - ONLY KEEP GROCERY, WAREHOUSE & STATIONERY
             const nonRestaurantShops = rawShops.filter(s => {
-                if (s.shopType === 'RESTAURANT') return false;
-                const cat = (s.category || '').toLowerCase();
+                const sType = (s.shopType || '').toUpperCase().trim();
+                if (sType === 'RESTAURANT') return false;
+
+                const sName = (s.name || '').toLowerCase().trim();
+                if (RESTAURANT_NAME_KEYWORDS.some(rn => sName.includes(rn))) return false;
+
+                const cat = (s.category || '').toLowerCase().trim();
                 if (RESTAURANT_CATEGORIES.some(rc => cat === rc || (cat.includes(rc) && !cat.includes('grocery') && !cat.includes('store')))) {
                     return false;
                 }
-                return true;
+                return sType === 'GROCERY' || sType === 'STATIONERY' || s.isWarehouse;
             });
 
             setShops(nonRestaurantShops);
 
-            // Flatten products from non-restaurant shops only
+            // Flatten products from non-restaurant shops only (excluding any restaurant items)
             const flattenedProducts = [];
             const seenProductIds = new Set();
 
             nonRestaurantShops.forEach(shop => {
                 if (shop.products && Array.isArray(shop.products)) {
                     shop.products.forEach(p => {
-                        if (!seenProductIds.has(p.id)) {
-                            seenProductIds.add(p.id);
+                        const pCat = (p.category || '').toLowerCase().trim();
+                        const pName = (p.name || '').toLowerCase().trim();
+                        if (RESTAURANT_ITEM_CATEGORIES.some(rc => pCat.includes(rc) || pName.includes(rc))) return;
+                        const prodId = p.id || p._id;
+                        if (prodId && !seenProductIds.has(prodId)) {
+                            seenProductIds.add(prodId);
                             flattenedProducts.push({
                                 ...p,
+                                id: prodId,
                                 shop: {
                                     id: shop.id,
                                     name: shop.name,

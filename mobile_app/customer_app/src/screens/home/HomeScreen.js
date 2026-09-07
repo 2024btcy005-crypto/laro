@@ -413,7 +413,7 @@ export default function HomeScreen({ navigation }) {
             const uniId = selectedUniversity?.id || '';
 
             const [shopsRes, ordersRes, questsRes, summaryRes] = await Promise.all([
-                api.get(`/shops?lat=${finalLat}&lng=${finalLng}&universityId=${uniId}&t=${Date.now()}`),
+                api.get(`/shops?lat=${finalLat}&lng=${finalLng}&universityId=${uniId}&excludeType=RESTAURANT&t=${Date.now()}`),
                 api.get('/orders'),
                 api.get('/quests/active'),
                 api.get('/orders/user-summary')
@@ -428,19 +428,43 @@ export default function HomeScreen({ navigation }) {
             }
 
             if (shopsRes && shopsRes.data) {
-                // Focus Home Screen on Daily Groceries, Essentials, and Stationery (Restaurants are in Food tab)
-                const groceryShops = shopsRes.data.filter(s => 
-                    s.shopType === 'GROCERY' || 
-                    s.shopType === 'STATIONERY' || 
-                    (s.category && !['food & canteen', 'restaurant', 'cafe', 'pizzeria'].includes(s.category.toLowerCase())) ||
-                    s.isWarehouse
-                );
-                setShops(groceryShops.length > 0 ? groceryShops : shopsRes.data);
+                // Strictly exclude Restaurants from Home Screen (Restaurants belong exclusively in the Food tab)
+                const RESTAURANT_CATEGORY_PATTERNS = [
+                    'food', 'food & canteen', 'restaurant', 'cafe', 'pizzeria', 'fast food',
+                    'dining', 'canteen', 'biryani', 'burger', 'pizza', 'bakery & cafe', 'deli', 'meals'
+                ];
+                const RESTAURANT_NAME_PATTERNS = ['restaurant', 'canteen', 'cafe', 'dhaba', 'kitchen', 'pizzeria', 'eatery', 'friends'];
+
+                const groceryShops = shopsRes.data.filter(s => {
+                    const sType = (s.shopType || '').toUpperCase().trim();
+                    if (sType === 'RESTAURANT') return false;
+
+                    const sName = (s.name || '').toLowerCase().trim();
+                    if (RESTAURANT_NAME_PATTERNS.some(rn => sName.includes(rn))) return false;
+
+                    const cat = (s.category || '').toLowerCase().trim();
+                    if (RESTAURANT_CATEGORY_PATTERNS.some(rc => cat === rc || (cat.includes(rc) && !cat.includes('grocery') && !cat.includes('store')))) {
+                        return false;
+                    }
+                    return sType === 'GROCERY' || sType === 'STATIONERY' || s.isWarehouse;
+                });
+                setShops(groceryShops);
                 
-                const targetShops = groceryShops.length > 0 ? groceryShops : shopsRes.data;
-                const allProds = targetShops.flatMap(s =>
-                    (s.products || []).map(p => ({ ...p, shopCategory: s.category || '' }))
-                );
+                const RESTAURANT_FOOD_PATTERNS = [
+                    'veg rice items', 'non-veg rice items', 'biryani', 'curry', 'curries',
+                    'non-veg curries', 'veg curries', 'starters', 'non-veg starters', 'veg starters',
+                    'rottis', 'thali', 'thalis', 'fried rice', 'noodles', 'chapathi', 'phulka', 'pulka',
+                    'tikka', 'paneer tikka', 'kebab', 'kabab', 'masala', 'gravy'
+                ];
+
+                const allProds = groceryShops.flatMap(s =>
+                    (s.products || []).map(p => ({ ...p, shopCategory: s.category || '', shopType: s.shopType, shopName: s.name || '' }))
+                ).filter(p => {
+                    const pCat = (p.category || '').toLowerCase().trim();
+                    const pName = (p.name || '').toLowerCase().trim();
+                    const isRestaurantItem = RESTAURANT_FOOD_PATTERNS.some(rk => pCat.includes(rk) || pName.includes(rk));
+                    return !isRestaurantItem;
+                });
                 setProducts(allProds);
 
                 // Fetch Xerox pricing if a xerox shop exists
@@ -457,19 +481,38 @@ export default function HomeScreen({ navigation }) {
                 }
             }
 
-            // Extract recent products from orders
+            // Extract recent products from orders (exclude restaurant items from Home screen)
             if (ordersRes && ordersRes.data && ordersRes.data.length > 0) {
                 const delivered = ordersRes.data.filter(o => o.status === 'delivered');
                 const recentItems = [];
                 const seenIds = new Set();
+                const REST_PATTERNS = [
+                    'veg rice items', 'non-veg rice items', 'biryani', 'curry', 'curries',
+                    'non-veg curries', 'veg curries', 'starters', 'non-veg starters', 'veg starters',
+                    'rottis', 'thali', 'thalis', 'fried rice', 'noodles', 'chapathi', 'phulka', 'pulka'
+                ];
 
                 for (const order of delivered) {
+                    const oShopType = (order.shop?.shopType || order.shopType || '').toUpperCase();
+                    if (oShopType === 'RESTAURANT') {
+                        continue;
+                    }
+                    const oShopName = (order.shop?.name || '').toLowerCase();
+                    if (oShopName.includes('restaurant') || oShopName.includes('friends') || oShopName.includes('canteen') || oShopName.includes('cafe')) {
+                        continue;
+                    }
                     if (order.items) {
                         for (const item of order.items) {
-                            if (item.product && !seenIds.has(item.product.id || item.product._id)) {
-                                seenIds.add(item.product.id || item.product._id);
-                                recentItems.push(item.product);
-                                if (recentItems.length >= 6) break;
+                            const p = item.product;
+                            if (p && !seenIds.has(p.id || p._id)) {
+                                const pCat = (p.category || '').toLowerCase().trim();
+                                const pName = (p.name || '').toLowerCase().trim();
+                                const isRestItem = REST_PATTERNS.some(rc => pCat.includes(rc) || pName.includes(rc));
+                                if (!isRestItem) {
+                                    seenIds.add(p.id || p._id);
+                                    recentItems.push(p);
+                                    if (recentItems.length >= 6) break;
+                                }
                             }
                         }
                     }
@@ -536,9 +579,6 @@ export default function HomeScreen({ navigation }) {
                 addSection('Drinks & Beverages', p =>
                     ['Snacks & drinks', 'Munchies', 'Drinks', 'Beverages', 'Cold Drinks', 'Juices', 'Smoothies', 'Protein Shakes', 'Coffee'].includes(p.category)
                 ),
-                addSection('Campus Canteen & Meals', p =>
-                    ['Food', 'Food & Canteen', 'Restaurant', 'Burgers', 'Pizzas', 'Biryani', 'Curries', 'Thalis', 'Pastas', 'Desserts', 'Bakery', 'Snacks'].includes(p.category)
-                ),
                 addSection('Stationery & Study', p =>
                     ['Stationery', 'Xerox', 'Printing', 'Books', 'Study', 'Books & Stationery'].includes(p.category) ||
                     STATIONERY_SHOP_MODES.some(m => (p.category || '').toLowerCase().includes(m.toLowerCase()) || (p.shopCategory || '').toLowerCase().includes(m.toLowerCase()))
@@ -550,8 +590,16 @@ export default function HomeScreen({ navigation }) {
 
             const filtered = rawSections.filter(s => s.data.length > 0);
 
-            // Group remaining items by their actual category name dynamically
-            const remainingItems = filteredProducts.filter(p => !categoriesCovered.has(p.category));
+            // Group remaining items by their actual category name dynamically (strictly excluding cooked restaurant food)
+            const RESTAURANT_DISH_PATTERNS = [
+                'veg rice items', 'non-veg rice items', 'biryani', 'curry', 'curries',
+                'non-veg curries', 'veg curries', 'starters', 'non-veg starters', 'veg starters',
+                'rottis', 'thali', 'thalis'
+            ];
+            const remainingItems = filteredProducts.filter(p => 
+                !categoriesCovered.has(p.category) && 
+                !RESTAURANT_DISH_PATTERNS.some(rk => (p.category || '').toLowerCase().includes(rk))
+            );
             if (remainingItems.length > 0) {
                 const customCategoryGroups = {};
                 remainingItems.forEach(item => {

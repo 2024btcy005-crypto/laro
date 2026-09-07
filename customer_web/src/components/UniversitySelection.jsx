@@ -17,7 +17,11 @@ export default function UniversitySelection({ onSelect }) {
     const fetchUniversities = async () => {
         try {
             const res = await universityAPI.getAll();
-            setUniversities(res.data);
+            const list = Array.isArray(res.data) ? res.data : [];
+            setUniversities(list);
+            if (list.length > 0 && !selectedId) {
+                setSelectedId(list[0].id);
+            }
         } catch (err) {
             setError('Failed to load campuses. Please check your connection.');
             console.error(err);
