@@ -44,6 +44,25 @@ io.on('connection', (socket) => {
 setIo(io);
 app.set('io', io);
 
+// ── KEEP-ALIVE SELF-PING (prevents Render free tier from sleeping) ──
+const https = require('https');
+
+const SELF_URL = process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 5000}`;
+
+const keepAlive = () => {
+    const url = SELF_URL.startsWith('https') ? SELF_URL : `${SELF_URL}`;
+    const lib = url.startsWith('https') ? https : http;
+
+    lib.get(url, (res) => {
+        console.log(`💓 Keep-alive ping → ${url} [${res.statusCode}]`);
+    }).on('error', (err) => {
+        console.warn(`⚠️  Keep-alive ping failed: ${err.message}`);
+    });
+};
+
+// Ping every 14 minutes (Render sleeps after 15 min of inactivity)
+const PING_INTERVAL_MS = 14 * 60 * 1000;
+
 // Start server
 const startServer = async () => {
     const dbConnected = await connectDB();
@@ -58,6 +77,10 @@ const startServer = async () => {
 
     server.listen(PORT, '0.0.0.0', () => {
         console.log(`🚀 Server running on port ${PORT} across all network interfaces`);
+
+        // Start keep-alive pings after server is up
+        setInterval(keepAlive, PING_INTERVAL_MS);
+        console.log(`💓 Keep-alive enabled — pinging every 14 minutes`);
     });
 };
 
